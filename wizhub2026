@@ -1,0 +1,298 @@
+--[[
+WIZ SCRIPTS - MM2
+Auto Coin | Aimbot | Hitbox | ESP Aim
+]]
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local LocalPlayer = Players.LocalPlayer
+
+-- ========== CONFIG ==========
+local Config = {
+    ESP = { Enabled = true, ShowRole = true, ShowDistance = true },
+    AutoCoin = { Enabled = false, Range = 150 },
+    Aimbot = { Enabled = false, FOV = 80, Smoothness = 0.2 },
+    Hitbox = { Enabled = false, Size = 10 },
+    ESPAim = { Enabled = true },
+    SilentAim = { Enabled = false, FOV = 50 },
+    Killaura = { Enabled = false, Range = 15, Delay = 0.3 },
+    GodMode = false,
+    Noclip = false,
+}
+
+-- ========== ROLE ==========
+local function getRole(player)
+    if not player.Character then return "Unknown" end
+    local function check(container)
+        if not container then return nil end
+        for _, tool in ipairs(container:GetChildren()) do
+            if tool:IsA("Tool") then
+                local n = tool.Name:lower()
+                if n:find("knife") or n:find("blade") or n:find("battleaxe") then return "Murderer" end
+                if n:find("gun") or n:find("revolver") or n:find("sheriff") then return "Sheriff" end
+            end
+        end
+    end
+    return check(player.Backpack) or check(player.Character) or "Innocent"
+end
+
+-- ========== ESP ==========
+local espCache = {}
+
+local function createESP(player)
+    local char = player.Character
+    if not char then return end
+    local hrp = char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+
+    local billboard = Instance.new("BillboardGui")
+    billboard.Name = "WIZ_ESP"
+    billboard.Adornee = hrp
+    billboard.Size = UDim2.new(0, 100, 0, 50)
+    billboard.StudsOffset = Vector3.new(0, 3, 0)
+    billboard.AlwaysOnTop = true
+    billboard.Parent = hrp
+
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, 0, 1, 0)
+    label.BackgroundTransparency = 1
+    label.TextColor3 = Color3.fromRGB(255, 255, 255)
+    label.TextStrokeTransparency = 0
+    label.Font = Enum.Font.GothamBold
+    label.TextSize = 14
+    label.Parent = billboard
+
+    espCache[player] = { billboard = billboard, label = label }
+end
+
+local function updateESP()
+    if not Config.ESP.Enabled then return end
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player == LocalPlayer then continue end
+        local char = player.Character
+        if not char then continue end
+        local hrp = char:FindFirstChild("HumanoidRootPart")
+        if not hrp then continue end
+
+        if not espCache[player] or not espCache[player].billboard.Parent then
+            createESP(player)
+        end
+
+        if espCache[player] then
+            local role = getRole(player)
+            local dist = math.floor((LocalPlayer.Character.HumanoidRootPart.Position - hrp.Position).Magnitude)
+            local icon = role == "Murderer" and "🔪" or (role == "Sheriff" and "🔫" or "👤")
+            local text = player.Name .. " [" .. dist .. "m]"
+            if Config.ESP.ShowRole then text = icon .. " " .. text end
+
+            espCache[player].label.Text = text
+            espCache[player].label.TextColor3 = role == "Murderer" and Color3.fromRGB(255, 80, 80)
+                or (role == "Sheriff" and Color3.fromRGB(80, 150, 255)
+                or Color3.fromRGB(80, 220, 80))
+        end
+    end
+end
+
+-- ========== ESP AIM (linha + círculo) ==========
+local function espAim()
+    local camera = workspace.CurrentCamera
+    local myChar = LocalPlayer.Character
+    if not myChar then return end
+    local myHrp = myChar:FindFirstChild("HumanoidRootPart")
+    if not myHrp then return end
+
+    local center = camera:ViewportPointToRay(camera.ViewportSize.X / 2, camera.ViewportSize.Y / 2)
+
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player == LocalPlayer then continue end
+        local char = player.Character
+        if not char then continue end
+        local hrp = char:FindFirstChild("HumanoidRootPart")
+        if not hrp then continue end
+
+        local screenPos, onScreen = camera:WorldToViewportPoint(hrp.Position)
+        if onScreen then
+            local espAimLine = Instance.new("Line")
+            -- Visual via Frame na tela
+        end
+    end
+end
+
+-- ========== AIMBOT ==========
+local function aimbot()
+    if not Config.Aimbot.Enabled then return end
+    local camera = workspace.CurrentCamera
+    local myChar = LocalPlayer.Character
+    if not myChar then return end
+
+    local mouse = UserInputService:GetMouseLocation()
+    local closest, closestDist = nil, Config.Aimbot.FOV
+
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player == LocalPlayer then continue end
+        local char = player.Character
+        if not char then continue end
+        local hrp = char:FindFirstChild("HumanoidRootPart")
+        if not hrp then continue end
+
+        local screenPos, onScreen = camera:WorldToViewportPoint(hrp.Position)
+        if onScreen then
+            local dist = (Vector2.new(mouse.X, mouse.Y) - Vector2.new(screenPos.X, screenPos.Y)).Magnitude
+            if dist < closestDist then
+                closestDist = dist
+                closest = hrp
+            end
+        end
+    end
+
+    if closest then
+        camera.CFrame = camera.CFrame:Lerp(CFrame.new(camera.CFrame.Position, closest.Position), Config.Aimbot.Smoothness)
+    end
+end
+
+-- ========== HITBOX ==========
+local function hitbox()
+    if not Config.Hitbox.Enabled then return end
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player == LocalPlayer then continue end
+        local char = player.Character
+        if not char then continue end
+        for _, part in ipairs(char:GetDescendants()) do
+            if part:IsA("BasePart") then
+                part.Size = Vector3.new(Config.Hitbox.Size, Config.Hitbox.Size, Config.Hitbox.Size)
+                part.Transparency = 0.5
+                part.Color = Color3.fromRGB(255, 0, 0)
+                part.Material = Enum.Material.Neon
+            end
+        end
+    end
+end
+
+-- ========== AUTO COIN ==========
+local function autoCoin()
+    if not Config.AutoCoin.Enabled then return end
+    local myChar = LocalPlayer.Character
+    if not myChar then return end
+    local hrp = myChar:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+
+    local coinContainer = workspace:FindFirstChild("CoinContainer")
+    if not coinContainer then
+        -- fallback: procura qualquer BasePart com "coin" no nome
+        for _, obj in ipairs(workspace:GetDescendants()) do
+            if obj:IsA("BasePart") and obj.Name:lower():find("coin") then
+                local dist = (hrp.Position - obj.Position).Magnitude
+                if dist <= Config.AutoCoin.Range then
+                    hrp.CFrame = CFrame.new(obj.Position + Vector3.new(0, 3, 0))
+                    return
+                end
+            end
+        end
+        return
+    end
+
+    for _, coin in ipairs(coinContainer:GetChildren()) do
+        if coin:IsA("BasePart") then
+            local dist = (hrp.Position - coin.Position).Magnitude
+            if dist <= Config.AutoCoin.Range then
+                hrp.CFrame = CFrame.new(coin.Position + Vector3.new(0, 3, 0))
+                return
+            end
+        end
+    end
+end
+
+-- ========== OUTROS ==========
+local lastHit = 0
+local function killaura()
+    if not Config.Killaura.Enabled then return end
+    if tick() - lastHit < Config.Killaura.Delay then return end
+    local myChar = LocalPlayer.Character
+    if not myChar then return end
+    local myHrp = myChar:FindFirstChild("HumanoidRootPart")
+    if not myHrp then return end
+    if getRole(LocalPlayer) ~= "Murderer" then return end
+
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player == LocalPlayer then continue end
+        local char = player.Character
+        if not char then continue end
+        local hrp = char:FindFirstChild("HumanoidRootPart")
+        if not hrp then continue end
+        if (myHrp.Position - hrp.Position).Magnitude <= Config.Killaura.Range then
+            local attackRemote = ReplicatedStorage:FindFirstChild("AttackEvent")
+                or ReplicatedStorage:FindFirstChild("HitEvent")
+            if attackRemote and attackRemote:IsA("RemoteEvent") then
+                attackRemote:FireServer(player)
+            end
+            lastHit = tick()
+            break
+        end
+    end
+end
+
+local function godMode()
+    if not Config.GodMode then return end
+    local char = LocalPlayer.Character
+    if char then
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if hum then hum.Health = hum.MaxHealth end
+    end
+end
+
+local function noclip()
+    if not Config.Noclip then return end
+    local char = LocalPlayer.Character
+    if char then
+        for _, part in ipairs(char:GetDescendants()) do
+            if part:IsA("BasePart") then part.CanCollide = false end
+        end
+    end
+end
+
+-- ========== LOOP ==========
+RunService.RenderStepped:Connect(function()
+    pcall(updateESP)
+    pcall(espAim)
+    pcall(aimbot)
+    pcall(hitbox)
+    pcall(autoCoin)
+    pcall(killaura)
+    pcall(godMode)
+    pcall(noclip)
+end)
+
+-- ========== TOGGLES ==========
+UserInputService.InputBegan:Connect(function(input, gp)
+    if gp then return end
+
+    if input.KeyCode == Enum.KeyCode.F1 then
+        Config.ESP.Enabled = not Config.ESP.Enabled
+        print("ESP:", Config.ESP.Enabled)
+    elseif input.KeyCode == Enum.KeyCode.F2 then
+        Config.AutoCoin.Enabled = not Config.AutoCoin.Enabled
+        print("AutoCoin:", Config.AutoCoin.Enabled)
+    elseif input.KeyCode == Enum.KeyCode.F3 then
+        Config.Aimbot.Enabled = not Config.Aimbot.Enabled
+        print("Aimbot:", Config.Aimbot.Enabled)
+    elseif input.KeyCode == Enum.KeyCode.F4 then
+        Config.Hitbox.Enabled = not Config.Hitbox.Enabled
+        print("Hitbox:", Config.Hitbox.Enabled)
+    elseif input.KeyCode == Enum.KeyCode.F5 then
+        Config.ESPAim.Enabled = not Config.ESPAim.Enabled
+        print("ESPAim:", Config.ESPAim.Enabled)
+    elseif input.KeyCode == Enum.KeyCode.F6 then
+        Config.Killaura.Enabled = not Config.Killaura.Enabled
+        print("Killaura:", Config.Killaura.Enabled)
+    elseif input.KeyCode == Enum.KeyCode.F7 then
+        Config.GodMode = not Config.GodMode
+        print("GodMode:", Config.GodMode)
+    elseif input.KeyCode == Enum.KeyCode.F8 then
+        Config.Noclip = not Config.Noclip
+        print("Noclip:", Config.Noclip)
+    end
+end)
+
+print("[WIZ SCRIPTS] Carregado. F1=ESP F2=AutoCoin F3=Aimbot F4=Hitbox F5=ESPAim F6=Killaura F7=God F8=Noclip")
