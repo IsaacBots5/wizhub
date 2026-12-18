@@ -1,12 +1,13 @@
 --[[
 WIZ SCRIPTS - MM2
-Auto Coin | Aimbot | Hitbox | ESP Aim
+Auto Coin | Aimbot | Hitbox | ESP Aim | Anti-AFK
 ]]
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local VirtualUser = game:GetService("VirtualUser")
 local LocalPlayer = Players.LocalPlayer
 
 -- ========== CONFIG ==========
@@ -20,7 +21,16 @@ local Config = {
     Killaura = { Enabled = false, Range = 15, Delay = 0.3 },
     GodMode = false,
     Noclip = false,
+    AntiAfk = true,
 }
+
+-- ========== ANTI AFK ==========
+LocalPlayer.Idled:Connect(function()
+    if not Config.AntiAfk then return end
+    VirtualUser:CaptureController()
+    VirtualUser:ClickButton2(Vector2.new())
+    print("[WIZ] Anti-AFK ativado")
+end)
 
 -- ========== ROLE ==========
 local function getRole(player)
@@ -180,7 +190,6 @@ local function autoCoin()
 
     local coinContainer = workspace:FindFirstChild("CoinContainer")
     if not coinContainer then
-        -- fallback: procura qualquer BasePart com "coin" no nome
         for _, obj in ipairs(workspace:GetDescendants()) do
             if obj:IsA("BasePart") and obj.Name:lower():find("coin") then
                 local dist = (hrp.Position - obj.Position).Magnitude
@@ -295,4 +304,4 @@ UserInputService.InputBegan:Connect(function(input, gp)
     end
 end)
 
-print("[WIZ SCRIPTS] Carregado. F1=ESP F2=AutoCoin F3=Aimbot F4=Hitbox F5=ESPAim F6=Killaura F7=God F8=Noclip")
+print("[WIZ SCRIPTS] Carregado. F1=ESP F2=AutoCoin F3=Aimbot F4=Hitbox F5=ESPAim F6=Killaura F7=God F8=Noclip | Anti-AFK ativo")
